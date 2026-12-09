@@ -60,6 +60,7 @@ public partial class ItemViewModel : ObservableRecipient
                 NotificationType.Success));
         });
         IsEnabled = GetIsEnabled();
+        Messenger.Send(new ItemEnabledChangedMessage());
     }
 
     [RelayCommand]

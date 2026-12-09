@@ -9,7 +9,7 @@ using Windows11ContextMenuManager.Helpers;
 
 namespace Windows11ContextMenuManager.ViewModels;
 
-public partial class MainViewModel : ObservableRecipient, IRecipient<ReloadMessage>
+public partial class MainViewModel : ObservableRecipient, IRecipient<ReloadMessage>, IRecipient<ItemEnabledChangedMessage>
 {
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(DisplayItems))]
@@ -33,10 +33,13 @@ public partial class MainViewModel : ObservableRecipient, IRecipient<ReloadMessa
     {
         get
         {
+            var items = Items
+                .OrderByDescending(x => x.IsEnabled)
+                .ThenBy(x => x.Info.Package.DisplayName);
             if (string.IsNullOrWhiteSpace(Search))
-                return Items;
+                return items;
             var search = Search.Trim();
-            return Items.Where(x =>
+            return items.Where(x =>
                 Contains(x.Info.Package.DisplayName) ||
                 Contains(x.Info.Package.FamilyName) ||
                 Contains(x.Info.Package.InstallPath) ||
@@ -67,7 +70,6 @@ public partial class MainViewModel : ObservableRecipient, IRecipient<ReloadMessa
             Blocks.LoadAll();
             var extensions = await Packages.GetExtensions();
             Items = extensions
-                .OrderBy(x => x.Package.DisplayName)
                 .Select(x => new ItemViewModel(x))
                 .ToList();
         });
@@ -100,6 +102,11 @@ public partial class MainViewModel : ObservableRecipient, IRecipient<ReloadMessa
     {
         Dispatcher.UIThread.InvokeAsync(() => LoadCommand.ExecuteAsync(null));
     }
+
+    public void Receive(ItemEnabledChangedMessage message)
+    {
+        Dispatcher.UIThread.Post(() => OnPropertyChanged(nameof(DisplayItems)));
+    }
 }
 
 public record BlockScopeItem(
@@ -108,3 +115,5 @@ public record BlockScopeItem(
     bool IsEnabled);
 
 public record ReloadMessage();
+
+public record ItemEnabledChangedMessage();
