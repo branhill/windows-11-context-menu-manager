@@ -16,7 +16,6 @@
         TransparencyLevelHint="Mica,AcrylicBlur"
         ExtendClientAreaToDecorationsHint="True"
         ExtendClientAreaTitleBarHeightHint="34"
-        RenderOptions.TextRenderingMode="Antialias"
         RenderOptions.BitmapInterpolationMode="HighQuality">
 
   <Design.DataContext>
@@ -184,6 +183,7 @@
                                         Margin="0,6">
                               <DockPanel>
                                 <TextBlock Text="{Binding DisplayName}"
+                                           FontWeight="Medium"
                                            VerticalAlignment="Center"
                                            TextTrimming="CharacterEllipsis" />
                                 <Button Command="{Binding CopyDisplayNameCommand}"
@@ -199,6 +199,7 @@
                                 </Button>
                                 <TextBlock Text="{Binding HeaderSuffix, StringFormat='∣ {0}'}"
                                            Classes="caption"
+                                           FontWeight="Normal"
                                            VerticalAlignment="Center"
                                            TextTrimming="CharacterEllipsis"
                                            IsVisible="{Binding HasHeaderSuffix}" />
