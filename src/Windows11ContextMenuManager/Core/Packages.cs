@@ -50,7 +50,19 @@ public static class Packages
                 // ignored
             }
         });
-        return extensions.Values;
+        var result = extensions.Values.ToArray();
+        await Parallel.ForEachAsync(
+            Enumerable.Range(0, result.Length),
+            new ParallelOptions { MaxDegreeOfParallelism = 4 },
+            (index, _) =>
+            {
+                var ext = result[index];
+                var localizedTitle = ShellResources.TryGetExplorerCommandTitle(ext.Id);
+                if (localizedTitle is not null)
+                    result[index] = ext with { LocalizedTitle = localizedTitle };
+                return ValueTask.CompletedTask;
+            });
+        return result;
     }
 
     internal static string[] GetPackagedComPackages()
@@ -157,4 +169,5 @@ public record Extension(
     string Id,
     Pkg Package,
     List<ContextMenu> ContextMenus,
-    ComServer ComServer);
+    ComServer ComServer,
+    string? LocalizedTitle = null);

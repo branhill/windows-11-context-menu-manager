@@ -49,4 +49,27 @@
             Value="{DynamicResource SystemBaseMediumColor}" />
   </Style>
 
+  <Style Selector="Expander.section-expander">
+    <Setter Property="Background"
+            Value="Transparent" />
+    <Setter Property="BorderThickness"
+            Value="0" />
+    <Setter Property="Padding"
+            Value="0,8,0,0" />
+  </Style>
+  <Style Selector="Expander.section-expander /template/ ToggleButton#ExpanderHeader">
+    <Setter Property="Background"
+            Value="Transparent" />
+    <Setter Property="BorderThickness"
+            Value="0" />
+    <Setter Property="Padding"
+            Value="4,8" />
+  </Style>
+  <Style Selector="Expander.section-expander /template/ Border#ExpanderContent">
+    <Setter Property="Background"
+            Value="Transparent" />
+    <Setter Property="BorderThickness"
+            Value="0" />
+  </Style>
+
 </Styles>
