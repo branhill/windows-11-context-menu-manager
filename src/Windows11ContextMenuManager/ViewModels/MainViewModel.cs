@@ -11,12 +11,10 @@ namespace Windows11ContextMenuManager.ViewModels;
 
 public partial class MainViewModel : ObservableRecipient, IRecipient<ReloadMessage>, IRecipient<ItemEnabledChangedMessage>
 {
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(DisplayItems))]
-    private List<ItemViewModel> _items = [];
+    private readonly MenuSectionViewModel _appsSection = new("Applications");
+    private readonly MenuSectionViewModel _builtInSection = new("System Built-in");
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(DisplayItems))]
     private string? _search;
 
     [ObservableProperty]
@@ -25,37 +23,18 @@ public partial class MainViewModel : ObservableRecipient, IRecipient<ReloadMessa
     [ObservableProperty]
     private long _loadElapsed;
 
+    public MenuSectionViewModel[] Sections { get; }
+
+    public bool IsEmpty => Sections.All(x => !x.HasItems);
+
     public BlockScopeItem[] Scopes { get; } = Blocks.GetScopes()
         .Select(x => new BlockScopeItem(x.Scope, x.Scope.ToString(), !x.IsReadOnly))
         .ToArray();
 
-    public IEnumerable<ItemViewModel> DisplayItems
-    {
-        get
-        {
-            var items = Items
-                .OrderByDescending(x => x.IsEnabled)
-                .ThenBy(x => x.Info.Package.DisplayName);
-            if (string.IsNullOrWhiteSpace(Search))
-                return items;
-            var search = Search.Trim();
-            return items.Where(x =>
-                Contains(x.Info.Package.DisplayName) ||
-                Contains(x.Info.Package.FamilyName) ||
-                Contains(x.Info.Package.InstallPath) ||
-                Contains(x.Info.ComServer.Id) ||
-                Contains(x.Info.ComServer.DisplayName) ||
-                Contains(x.Info.ComServer.Path) ||
-                x.Info.ContextMenus.Any(m =>
-                    Contains(m.Id) ||
-                    Contains(m.Type)));
-            bool Contains(string? val) => val?.Contains(search, StringComparison.OrdinalIgnoreCase) == true;
-        }
-    }
-
     [UnconditionalSuppressMessage("Trimming", "IL2026")]
     public MainViewModel()
     {
+        Sections = [_appsSection, _builtInSection];
         Dispatcher.UIThread.InvokeAsync(() => LoadCommand.ExecuteAsync(null));
         IsActive = true;
     }
@@ -68,10 +47,15 @@ public partial class MainViewModel : ObservableRecipient, IRecipient<ReloadMessa
         await Try.Run(async () =>
         {
             Blocks.LoadAll();
-            var extensions = await Packages.GetExtensions();
-            Items = extensions
-                .Select(x => new ItemViewModel(x))
-                .ToList();
+            var extensionsTask = Packages.GetExtensions();
+            var builtInTask = Task.Run(BuiltInMenus.GetItems);
+
+            var extensions = await extensionsTask;
+            var builtInItems = await builtInTask;
+
+            _appsSection.SetItems(extensions.Select(x => new ItemViewModel(x)).ToList(), Search);
+            _builtInSection.SetItems(builtInItems.Select(x => new ItemViewModel(x)).ToList(), Search);
+            OnPropertyChanged(nameof(IsEmpty));
         });
 
         stopwatch.Stop();
@@ -81,15 +65,20 @@ public partial class MainViewModel : ObservableRecipient, IRecipient<ReloadMessa
     [RelayCommand]
     private void ExpandAll()
     {
-        foreach (var item in Items)
-            item.IsExpanded = true;
+        foreach (var section in Sections)
+            section.SetAllItemsExpanded(true);
     }
 
     [RelayCommand]
     private void CollapseAll()
     {
-        foreach (var item in Items)
-            item.IsExpanded = false;
+        foreach (var section in Sections)
+            section.SetAllItemsExpanded(false);
+    }
+
+    partial void OnSearchChanged(string? value)
+    {
+        ApplyFilters();
     }
 
     partial void OnScopeChanged(BlockScope? value)
@@ -105,7 +94,14 @@ public partial class MainViewModel : ObservableRecipient, IRecipient<ReloadMessa
 
     public void Receive(ItemEnabledChangedMessage message)
     {
-        Dispatcher.UIThread.Post(() => OnPropertyChanged(nameof(DisplayItems)));
+        Dispatcher.UIThread.Post(ApplyFilters);
+    }
+
+    private void ApplyFilters()
+    {
+        foreach (var section in Sections)
+            section.ApplyFilter(Search);
+        OnPropertyChanged(nameof(IsEmpty));
     }
 }
 
