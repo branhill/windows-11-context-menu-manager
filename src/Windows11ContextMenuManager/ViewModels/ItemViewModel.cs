@@ -14,6 +14,7 @@ namespace Windows11ContextMenuManager.ViewModels;
 public partial class ItemViewModel : ObservableRecipient
 {
     private readonly Extension? _packageExtension;
+    private readonly BuiltInMenuItem? _builtInItem;
     private readonly Lazy<Task<Bitmap?>> _logo;
 
     [ObservableProperty]
@@ -71,15 +72,16 @@ public partial class ItemViewModel : ObservableRecipient
 
     public ItemViewModel(BuiltInMenuItem item)
     {
+        _builtInItem = item;
         Id = item.Id;
         DisplayName = item.DisplayName;
         ActionTitle = item.VerbId;
         SecondaryText = item.VerbId;
         ContextMenuTypes = item.Types;
-        CanToggle = false;
+        CanToggle = item.CanToggle;
         HasPackageActions = false;
         HasLogo = false;
-        IsEnabled = true;
+        IsEnabled = GetIsEnabled();
         _logo = new Lazy<Task<Bitmap?>>(() => Task.FromResult<Bitmap?>(null));
     }
 
@@ -117,11 +119,7 @@ public partial class ItemViewModel : ObservableRecipient
 
         Try.Run(() =>
         {
-            if (IsEnabled)
-                foreach (var blocks in Blocks.GetScopes())
-                    blocks.Remove(Id);
-            else
-                Blocks.GetScope(Blocks.WriteScope).Add(Id);
+            ApplyEnabledState();
 
             Messenger.Send(new Notification(
                 "Success",
@@ -187,8 +185,33 @@ public partial class ItemViewModel : ObservableRecipient
         });
     }
 
+    private void ApplyEnabledState()
+    {
+        if (_builtInItem is { ShellVerbKeyPath: string verbKeyPath })
+        {
+            if (IsEnabled)
+                BuiltInMenus.ShowVerb(verbKeyPath);
+            else
+                BuiltInMenus.HideVerb(verbKeyPath, Blocks.WriteScope);
+
+            return;
+        }
+
+        if (IsEnabled)
+            foreach (var blocks in Blocks.GetScopes())
+                blocks.Remove(Id);
+        else
+            Blocks.GetScope(Blocks.WriteScope).Add(Id);
+    }
+
     private bool GetIsEnabled()
     {
+        if (_builtInItem is { ShellVerbKeyPath: string verbKeyPath })
+            return !BuiltInMenus.IsVerbHidden(verbKeyPath);
+
+        if (_builtInItem is not null)
+            return true;
+
         return !Blocks.GetScopes().Any(x => x.Contains(Id));
     }
 
